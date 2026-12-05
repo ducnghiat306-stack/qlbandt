@@ -1,0 +1,12 @@
+<?php
+require_once __DIR__.'/../dungchung/ham_dung_chung.php';admin_required();
+$q=trim($_GET['q']??'');$status=$_GET['status']??'all';
+$sql='SELECT p.*,b.name brand_name FROM products p LEFT JOIN brands b ON b.id=p.brand_id WHERE 1=1';$types='';$params=[];
+if($q!==''){$sql.=' AND (p.name LIKE ? OR p.sku LIKE ? OR p.barcode LIKE ?)';$like="%$q%";$types.='sss';array_push($params,$like,$like,$like);}
+if(in_array($status,['active','paused'],true)){$sql.=' AND p.status=?';$types.='s';$params[]=$status;}
+$sql.=' ORDER BY p.created_at DESC';$products=stmt_rows($conn,$sql,$types,$params);
+app_header('Quản lý điện thoại','admin');?>
+<div class="admin-title"><div><span class="muted">Danh mục hàng hóa</span><h1>Quản lý điện thoại</h1></div><a class="btn" href="themmoi_dt.php">+ Thêm điện thoại</a></div>
+<form class="filters" method="get"><input class="input" name="q" value="<?=e($q)?>" placeholder="Tìm tên, SKU hoặc mã vạch"><select name="status"><option value="all">Tất cả trạng thái</option><option value="active" <?=$status==='active'?'selected':''?>>Đang bán</option><option value="paused" <?=$status==='paused'?'selected':''?>>Tạm ngừng</option></select><button class="btn">Lọc</button></form>
+<div class="table-wrap"><table><tr><th>Điện thoại</th><th>SKU / Mã vạch</th><th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr><?php foreach($products as $p):?><tr><td><b><?=e($p['name'])?></b><br><span class="muted"><?=e($p['brand_name']??'')?></span></td><td><?=e($p['sku'])?><br><small class="barcode"><?=e($p['barcode'])?></small></td><td><?=money($p['price'])?></td><td><?=$p['stock_qty']?></td><td><span class="badge <?=$p['status']==='active'?'':'off'?>"><?=$p['status']==='active'?'Đang bán':'Tạm ngừng'?></span></td><td><a class="btn secondary" href="sua_dt.php?id=<?=$p['id']?>">Sửa</a> <form class="inline" method="post" action="../xuly/xuly_trangthaiDT.php"><input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="id" value="<?=$p['id']?>"><input type="hidden" name="status" value="<?=$p['status']==='active'?'paused':'active'?>"><button class="btn <?=$p['status']==='active'?'danger':'success'?>"><?=$p['status']==='active'?'Tạm ngừng':'Mở bán lại'?></button></form></td></tr><?php endforeach;?></table></div>
+<?php if(!$products):?><div class="empty">Chưa có sản phẩm phù hợp.</div><?php endif;?><?php app_footer();?>

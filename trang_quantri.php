@@ -1,0 +1,12 @@
+<?php
+require_once __DIR__.'/../dungchung/ham_dung_chung.php';admin_required();
+$stats=stmt_rows($conn,'SELECT (SELECT COUNT(*) FROM products) products,(SELECT COUNT(*) FROM products WHERE status="active") active,(SELECT COUNT(*) FROM customers) customers,(SELECT COUNT(*) FROM orders) orders,(SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE payment_status="paid") revenue')[0];
+$recent=stmt_rows($conn,'SELECT o.*,c.name customer_name FROM orders o JOIN customers c ON c.id=o.customer_id ORDER BY o.order_date DESC LIMIT 8');
+$low=stmt_rows($conn,'SELECT name,sku,stock_qty FROM products WHERE status="active" AND stock_qty<=low_stock_level ORDER BY stock_qty LIMIT 8');
+app_header('Tổng quan quản trị','admin');?>
+<div class="admin-title"><div><span class="muted">Xin chào <?=e($_SESSION['admin_name']??'Quản trị viên')?></span><h1>Tổng quan hệ thống</h1></div><a class="btn" href="danh_sach_dt.php">+ Thêm sản phẩm</a></div>
+<div class="stats"><?php foreach([['Sản phẩm',$stats['products']],['Đang kinh doanh',$stats['active']],['Khách hàng',$stats['customers']],['Đơn hàng',$stats['orders']]] as $s):?><div class="stat"><span><?=e($s[0])?></span><strong><?=number_format($s[1])?></strong></div><?php endforeach;?></div>
+<div class="stats"><div class="stat"><span>Doanh thu đã thanh toán</span><strong><?=money($stats['revenue'])?></strong></div><div class="stat"><span>Cảnh báo tồn thấp</span><strong><?=count($low)?></strong></div></div>
+<div class="section-title"><h2>Đơn hàng mới</h2><a href="don_hang.php">Xem tất cả →</a></div><div class="table-wrap"><table><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th></tr><?php foreach($recent as $o):?><tr><td><?=e($o['order_code'])?></td><td><?=e($o['customer_name'])?></td><td><?=e($o['order_date'])?></td><td><?=money($o['total_amount'])?></td><td><?=e($o['status'])?></td></tr><?php endforeach;?></table></div>
+<div class="section-title"><h2>Sản phẩm sắp hết hàng</h2><a href="quanly_kho.php">Nhập hàng →</a></div><div class="table-wrap"><table><tr><th>Sản phẩm</th><th>SKU</th><th>Tồn kho</th></tr><?php foreach($low as $p):?><tr><td><?=e($p['name'])?></td><td><?=e($p['sku'])?></td><td><span class="badge off"><?=$p['stock_qty']?></span></td></tr><?php endforeach;?></table></div>
+<?php app_footer();?>

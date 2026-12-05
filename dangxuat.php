@@ -1,0 +1,1 @@
+<?php require_once __DIR__.'/../dungchung/ham_dung_chung.php';unset($_SESSION['admin_id'],$_SESSION['admin_name']);go('dangnhap.php');
