@@ -1,0 +1,5 @@
+<?php
+require_once __DIR__.'/../dungchung/ham_dung_chung.php';csrf_check();$err='';
+if($_SERVER['REQUEST_METHOD']==='POST'){$email=strtolower(trim($_POST['email']??''));$pass=$_POST['password']??'';$r=stmt_rows($conn,'SELECT id,name,password_hash,status FROM customers WHERE email=?','s',[$email]);if($r&&$r[0]['status']==='active'&&password_verify($pass,$r[0]['password_hash'])){session_regenerate_id(true);$_SESSION['customer_id']=$r[0]['id'];$_SESSION['customer_name']=$r[0]['name'];go('trang_chu.php');}$err='Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.';}
+app_header('Đăng nhập');?>
+<div class="card form-card"><h1>Đăng nhập</h1><?php if($err):?><div class="alert error"><?=e($err)?></div><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=csrf_token()?>"><div class="field"><label>Email</label><input class="input" name="email" type="email" required></div><div class="field"><label>Mật khẩu</label><input class="input" type="password" name="password" required></div><button class="btn">Đăng nhập</button> <a href="dangky_khachhang.php">Tạo tài khoản</a></form></div><?php app_footer();?>

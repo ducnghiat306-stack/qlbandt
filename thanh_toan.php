@@ -1,0 +1,22 @@
+<?php
+require_once __DIR__.'/../dungchung/ham_dung_chung.php';customer_required();csrf_check();
+$ids=array_keys($_SESSION['cart']??[]);if(!$ids){flash('error','Giỏ hàng đang trống.');go('gio_hang.php');}
+$in=implode(',',array_fill(0,count($ids),'?'));$items=stmt_rows($conn,"SELECT * FROM products WHERE status='active' AND id IN ($in)",str_repeat('i',count($ids)),$ids);
+if(count($items)!==count($ids)){flash('error','Có sản phẩm trong giỏ đã ngừng bán hoặc hết hàng. Vui lòng kiểm tra lại giỏ.');go('gio_hang.php');}
+$total=0;foreach($items as &$it){$it['qty']=$_SESSION['cart'][$it['id']];$total+=$it['qty']*$it['price'];}unset($it);
+$customer=current_customer($conn);if(!$customer){unset($_SESSION['customer_id']);flash('error','Vui lòng đăng nhập lại tài khoản khách hàng.');go('dangnhap_khachhang.php');}$err='';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ $address=trim($_POST['address']??'');$phone=trim($_POST['phone']??'');$note=trim($_POST['note']??'');$method=($_POST['method']??'cod')==='bank_transfer'?'bank_transfer':'cod';
+ if(!$address||!$phone||!preg_match('/^[0-9+ .-]{8,20}$/',$phone))$err='Vui lòng nhập số điện thoại và địa chỉ giao hàng.';
+ else{
+  try{$conn->begin_transaction();$total=0;
+   foreach($items as $it){$st=$conn->prepare('SELECT stock_qty,status,price FROM products WHERE id=? FOR UPDATE');$st->bind_param('i',$it['id']);$st->execute();$cur=$st->get_result()->fetch_assoc();$qty=(int)$_SESSION['cart'][$it['id']];if(!$cur||$cur['status']!=='active'||$cur['stock_qty']<$qty)throw new Exception('Sản phẩm '.$it['name'].' không đủ tồn kho.');$total+=$cur['price']*$qty;}
+   $orderCode='PZ'.date('ymd').strtoupper(bin2hex(random_bytes(2)));
+   $st=$conn->prepare('INSERT INTO orders(order_code,customer_id,order_date,total_amount,status,shipping_address,shipping_phone,note) VALUES(?,?,NOW(),?,"pending",?,?,?)');$st->bind_param('sidsss',$orderCode,$_SESSION['customer_id'],$total,$address,$phone,$note);$st->execute();$orderId=$conn->insert_id;
+   foreach($items as $it){$qty=(int)$_SESSION['cart'][$it['id']];$price=(float)$it['price'];$st=$conn->prepare('INSERT INTO order_items(order_id,product_id,product_name,sku,quantity,unit_price) VALUES(?,?,?,?,?,?)');$st->bind_param('iissid',$orderId,$it['id'],$it['name'],$it['sku'],$qty,$price);$st->execute();$st=$conn->prepare('UPDATE products SET stock_qty=stock_qty-? WHERE id=?');$st->bind_param('ii',$qty,$it['id']);$st->execute();$st=$conn->prepare('INSERT INTO stock_movements(product_id,movement_type,quantity,reference_code,note) VALUES(?,"sale",?,?,?)');$ref=$orderCode;$noteMove='Xuất kho theo đơn hàng';$st->bind_param('iiss',$it['id'],$qty,$ref,$noteMove);$st->execute();}
+   $st=$conn->prepare('INSERT INTO payments(order_id,method,amount,status) VALUES(?,?,?,"unpaid")');$st->bind_param('isd',$orderId,$method,$total);$st->execute();$conn->commit();unset($_SESSION['cart']);go('xem_hoadon.php?id='.$orderId);
+  }catch(Throwable $e){$conn->rollback();$err=$e->getMessage();}
+ }
+}
+app_header('Xác nhận đơn hàng');?>
+<h1>Xác nhận đặt hàng</h1><?php if($err):?><div class="alert error"><?=e($err)?></div><?php endif;?><div class="detail"><section class="card"><form method="post"><input type="hidden" name="csrf" value="<?=csrf_token()?>"><div class="field"><label>Người nhận</label><input class="input" value="<?=e($customer['name']??'')?>" disabled></div><div class="field"><label>Số điện thoại</label><input class="input" name="phone" value="<?=e($customer['phone']??'')?>" required></div><div class="field"><label>Địa chỉ nhận hàng</label><textarea name="address" class="input" rows="3" required></textarea></div><div class="field"><label>Phương thức thanh toán</label><select class="input" name="method"><option value="cod">Thanh toán khi nhận hàng (COD)</option><option value="bank_transfer">Chuyển khoản ngân hàng (xác nhận thủ công)</option></select></div><div class="field"><label>Ghi chú</label><textarea name="note" class="input" rows="2"></textarea></div><button class="btn">Đặt hàng & tạo hóa đơn</button></form></section><section class="card"><h2>Đơn hàng</h2><?php foreach($items as $it):?><p><?=e($it['name'])?> × <?=$it['qty']?> <b style="float:right"><?=money($it['price']*$it['qty'])?></b></p><?php endforeach;?><hr><h2>Tổng: <span class="price"><?=money($total)?></span></h2><p class="muted">Bạn có thể chọn COD hoặc chuyển khoản. Trạng thái chuyển khoản sẽ được quản trị viên xác nhận thủ công.</p></section></div><?php app_footer();?>

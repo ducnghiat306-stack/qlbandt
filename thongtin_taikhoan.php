@@ -1,0 +1,2 @@
+<?php require_once __DIR__.'/../dungchung/ham_dung_chung.php';customer_required();$c=current_customer($conn);app_header('Tài khoản');?>
+<div class="card form-card"><h1>Tài khoản của tôi</h1><p><b>Họ tên:</b> <?=e($c['name'])?></p><p><b>Email:</b> <?=e($c['email'])?></p><p><b>Số điện thoại:</b> <?=e($c['phone'])?></p><a class="btn" href="lich_su_donhang.php">Xem lịch sử mua hàng</a></div><?php app_footer();?>

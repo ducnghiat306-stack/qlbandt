@@ -1,0 +1,1 @@
+<?php require_once __DIR__.'/../dungchung/ham_dung_chung.php';unset($_SESSION['customer_id'],$_SESSION['customer_name']);session_regenerate_id(true);go('trang_chu.php'); ?>
